@@ -1,0 +1,106 @@
+OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+  <SIGNONMSGSRSV1>
+    <SONRS>
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <DTSERVER>20261210130342
+      <LANGUAGE>SPA
+    </SONRS>
+  </SIGNONMSGSRSV1>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <TRNUID>1
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <STMTRS>
+        <CURDEF>EUR
+        <BANKACCTFROM>
+          <BANKID>0000
+          <ACCTID>MOVIMIENTOS
+          <ACCTTYPE>CHECKING
+        </BANKACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20260102
+          <DTEND>20260111
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260102
+            <TRNAMT>-45.67
+            <FITID>9e3d9381eb3926c86fa72335bae961d77ccd9a8b784206534b022cb226e22285
+            <NAME>MERCADONA BILBAO
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260105
+            <TRNAMT>-3.50
+            <FITID>04cff5810d84efad66e3875908509241ce88bb9f9ea06ea863e8afb5bb7d4d3b
+            <NAME>CAFÉ BAR TXOKO
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260105
+            <TRNAMT>-3.50
+            <FITID>074a38038a5555917f73ce0d30749e1e0312ad3337038ead381003d56ab81a59
+            <NAME>CAFÉ BAR TXOKO
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260105
+            <TRNAMT>-3.50
+            <FITID>4022c869fcf8aaf9913fd3a06510109018046537fe8ac18f03cae808ec72e879
+            <NAME>CAFÉ BAR TXOKO
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT
+            <DTPOSTED>20260107
+            <TRNAMT>19.99
+            <FITID>a2a029b4c60ab942d7c086e67b804444f31889a56d338d3cefe126655241849b
+            <NAME>DEVOLUCIÓN AMAZON
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260108
+            <TRNAMT>-3.50
+            <FITID>14ffd78a5b8247c0e3533c8223260b73db1da44384ef3460a910958f66d4e03f
+            <NAME>CAFÉ BAR TXOKO
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260109
+            <TRNAMT>-1.70
+            <FITID>5d8f47fe0697e578708bc14cf467d6325a1b049ab284a4023cbe73643089f9bd
+            <NAME>EUSKOTREN
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260110
+            <TRNAMT>-20.00
+            <FITID>7b622c34cf8059406e34432233d5e40e7a7a1af90209754da8a4f6eb7acd1b49
+            <NAME>BIZUM ÑANDÚ €
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT
+            <DTPOSTED>20260111
+            <TRNAMT>-12.30
+            <FITID>f3f97ebb9119d3dbe89157619508814346f39701ff5d9f1b51badfc0f5a98f32
+            <NAME>PARKING
+          </STMTTRN>
+        </BANKTRANLIST>
+      </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+</OFX>

@@ -438,6 +438,124 @@ describe('File import', () => {
     expect(errors[0].message).toContain('Failed parsing');
   });
 
+  // The FITIDs xls_to_ofx.py writes for kutxabank.xls (see kutxabank.ofx).
+  const kutxabankIds = [
+    '9e3d9381eb3926c86fa72335bae961d77ccd9a8b784206534b022cb226e22285',
+    '04cff5810d84efad66e3875908509241ce88bb9f9ea06ea863e8afb5bb7d4d3b',
+    '074a38038a5555917f73ce0d30749e1e0312ad3337038ead381003d56ab81a59',
+    '4022c869fcf8aaf9913fd3a06510109018046537fe8ac18f03cae808ec72e879',
+    'a2a029b4c60ab942d7c086e67b804444f31889a56d338d3cefe126655241849b',
+    '14ffd78a5b8247c0e3533c8223260b73db1da44384ef3460a910958f66d4e03f',
+    '5d8f47fe0697e578708bc14cf467d6325a1b049ab284a4023cbe73643089f9bd',
+    '7b622c34cf8059406e34432233d5e40e7a7a1af90209754da8a4f6eb7acd1b49',
+    'f3f97ebb9119d3dbe89157619508814346f39701ff5d9f1b51badfc0f5a98f32',
+  ];
+
+  test('xls import reads a Kutxabank card statement like the OFX script', async () => {
+    const { errors, transactions, detectedLayout } = await parseFile(
+      __dirname + '/../../../mocks/files/kutxabank.xls',
+      { hasHeaderRow: true, skipStartLines: 1 },
+    );
+
+    expect(errors).toEqual([]);
+    expect(detectedLayout).toBe('kutxabank');
+    expect(transactions).toEqual(
+      [
+        ['2026-01-02', 'MERCADONA BILBAO', -45.67],
+        ['2026-01-05', 'CAFÉ BAR TXOKO', -3.5],
+        ['2026-01-05', 'CAFÉ BAR TXOKO', -3.5],
+        ['2026-01-05', 'CAFÉ BAR TXOKO', -3.5],
+        ['2026-01-07', 'DEVOLUCIÓN AMAZON', 19.99],
+        ['2026-01-08', 'CAFÉ BAR TXOKO', -3.5],
+        ['2026-01-09', 'EUSKOTREN', -1.7],
+        ['2026-01-10', 'BIZUM ÑANDÚ €', -20],
+        ['2026-01-11', 'PARKING', -12.3],
+      ].map(([date, concept, amount], i) => ({
+        date,
+        amount,
+        payee_name: concept,
+        imported_payee: concept,
+        notes: null,
+        imported_id: kutxabankIds[i],
+      })),
+    );
+  });
+
+  test('xls import matches transactions imported from the script OFX', async () => {
+    await prefs.loadPrefs();
+    await db.insertAccount({ id: 'one', name: 'one' });
+
+    const ofx = await importFileWithRealTime(
+      'one',
+      __dirname + '/../../../mocks/files/kutxabank.ofx',
+      null,
+    );
+    expect(ofx.errors).toEqual([]);
+    expect(ofx.added).toHaveLength(9);
+
+    const xls = await importFileWithRealTime(
+      'one',
+      __dirname + '/../../../mocks/files/kutxabank.xls',
+      null,
+    );
+    expect(xls.errors).toEqual([]);
+    expect(xls.added).toHaveLength(0);
+
+    const saved = await getTransactions('one');
+    expect(saved).toHaveLength(9);
+    expect(
+      saved.map(trans => (trans as { financial_id?: string }).financial_id),
+    ).toEqual(expect.arrayContaining(kutxabankIds));
+  }, 45000);
+
+  test('xls import reads other layouts like a csv file', async () => {
+    const { errors, transactions, detectedLayout } = await parseFile(
+      __dirname + '/../../../mocks/files/generic.xls',
+      { hasHeaderRow: true },
+    );
+
+    expect(errors).toEqual([]);
+    expect(detectedLayout).toBeUndefined();
+    expect(transactions).toEqual([
+      {
+        Date: '2026-01-05',
+        Payee: 'Kovács, Éva',
+        Amount: '-12.5',
+        Booked: 'TRUE',
+      },
+      {
+        Date: '2026-01-12',
+        Payee: 'Employer Inc',
+        Amount: '2500',
+        Booked: 'FALSE',
+      },
+    ]);
+  });
+
+  test('xls import skips worksheet rows', async () => {
+    const { errors, transactions } = await parseFile(
+      __dirname + '/../../../mocks/files/generic.xls',
+      { hasHeaderRow: false, skipStartLines: 1 },
+    );
+
+    expect(errors).toEqual([]);
+    expect(transactions).toEqual([
+      ['2026-01-05', 'Kovács, Éva', '-12.5', 'TRUE'],
+      ['2026-01-12', 'Employer Inc', '2500', 'FALSE'],
+    ]);
+  });
+
+  test('xls import rejects a file that is not a workbook', async () => {
+    const { errors, transactions } = await parseFile(
+      __dirname + '/../../../mocks/files/not-a-workbook.xls',
+      {},
+    );
+
+    expect(errors.length).toBe(1);
+    expect(transactions).toHaveLength(0);
+    expect(errors[0].message).toContain('Failed parsing');
+  });
+
   test('csv import rejects an invalid encoding', async () => {
     const { errors, transactions } = await parseFile(
       __dirname + '/../../../mocks/files/utf-8-bom.csv',

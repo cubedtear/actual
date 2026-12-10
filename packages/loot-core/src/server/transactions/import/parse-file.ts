@@ -5,8 +5,10 @@ import * as fs from '#platform/server/fs';
 import { logger } from '#platform/server/log';
 import { looselyParseAmount } from '#shared/util';
 
+import { parseKutxabankStatement } from './kutxabank';
 import { ofx2json } from './ofx2json';
 import { qif2json } from './qif2json';
+import { readXlsWorkbook, xlsWorkbookToCsv } from './xls2csv';
 import { xlsx2csv } from './xlsx2csv';
 import { xmlCAMT2json } from './xmlcamt2json';
 
@@ -58,6 +60,7 @@ type StructuredTransaction = {
   imported_payee: string;
   notes: string;
   category?: string | null;
+  imported_id?: string;
 };
 
 /**
@@ -94,6 +97,9 @@ type ParseError = { message: string; internal: string };
 export type ParseFileResult = {
   errors: ParseError[];
   transactions?: Transaction[];
+  // Set when the file has a known bank layout and was read without the
+  // column mapping options.
+  detectedLayout?: 'kutxabank';
 };
 
 export type ParseFileOptions = {
@@ -125,6 +131,8 @@ export async function parseFile(
         return parseCSV(filepath, options);
       case '.xlsx':
         return parseXLSX(filepath, options);
+      case '.xls':
+        return parseXLS(filepath, options);
       case '.ofx':
       case '.qfx':
         return parseOFX(filepath, options);
@@ -172,6 +180,55 @@ async function parseXLSX(
   try {
     contents = await xlsx2csv(
       bytes,
+      Math.max(0, options.skipStartLines || 0),
+      Math.max(0, options.skipEndLines || 0),
+    );
+  } catch (err) {
+    return {
+      errors: [
+        { message: 'Failed parsing: ' + err.message, internal: err.stack },
+      ],
+      transactions: [],
+    };
+  }
+
+  return parseCSVContents(contents, {
+    ...options,
+    delimiter: ',',
+    skipStartLines: 0,
+    skipEndLines: 0,
+  });
+}
+
+async function parseXLS(
+  filepath: string,
+  options: ParseFileOptions,
+): Promise<ParseFileResult> {
+  const bytes = await fs.readFile(filepath, 'binary');
+
+  let contents: string;
+  try {
+    const workbook = readXlsWorkbook(bytes);
+
+    // Kutxabank card statements are read like the bank's OFX exports.
+    const statement = parseKutxabankStatement(workbook);
+    if (statement) {
+      return {
+        errors: [],
+        detectedLayout: 'kutxabank',
+        transactions: statement.map(trans => ({
+          amount: trans.amount,
+          date: trans.date,
+          payee_name: trans.concept,
+          imported_payee: trans.concept,
+          notes: null,
+          imported_id: trans.importedId,
+        })),
+      };
+    }
+
+    contents = xlsWorkbookToCsv(
+      workbook,
       Math.max(0, options.skipStartLines || 0),
       Math.max(0, options.skipEndLines || 0),
     );

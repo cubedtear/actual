@@ -243,6 +243,76 @@ describe('ImportTransactionsModal', () => {
     });
   });
 
+  it('imports a detected Kutxabank .xls statement without column mapping', async () => {
+    vi.mocked(send).mockResolvedValue({
+      errors: [],
+      detectedLayout: 'kutxabank',
+      transactions: [
+        {
+          date: '2026-01-05',
+          amount: -3.5,
+          payee_name: 'CAFÉ BAR',
+          imported_payee: 'CAFÉ BAR',
+          notes: null,
+          imported_id: 'abc',
+        },
+      ],
+    });
+
+    render(
+      <TestProviders>
+        <ImportTransactionsModal
+          filename="card.xls"
+          accountId="acc1"
+          onImported={vi.fn()}
+        />
+      </TestProviders>,
+    );
+
+    await waitFor(() => {
+      expect(send).toHaveBeenCalledWith(
+        'transactions-parse-file',
+        expect.objectContaining({
+          filepath: 'card.xls',
+          options: expect.objectContaining({ hasHeaderRow: true }),
+        }),
+      );
+    });
+    expect(
+      await screen.findByRole('heading', { name: /KUTXABANK/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/merge with existing transactions/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/skip start lines/i)).toBeNull();
+    expect(screen.queryByLabelText(/file has header row/i)).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: /import 1/i }),
+    ).toBeEnabled();
+  });
+
+  it('imports other .xls files like a csv file', async () => {
+    vi.mocked(send).mockResolvedValue({
+      errors: [],
+      transactions: [{ Date: '2026-01-01', Payee: 'Store', Amount: '10.00' }],
+    });
+
+    render(
+      <TestProviders>
+        <ImportTransactionsModal
+          filename="sheet.xls"
+          accountId="acc1"
+          onImported={vi.fn()}
+        />
+      </TestProviders>,
+    );
+
+    expect(
+      await screen.findByLabelText(/skip start lines/i),
+    ).toBeInTheDocument();
+    expect(document.querySelector('#csv-delimiter-select')).toBeDisabled();
+  });
+
   describe('shouldPreserveImportSettingsForParse', () => {
     const baseOptions: ParseFileOptions = {
       delimiter: ',',

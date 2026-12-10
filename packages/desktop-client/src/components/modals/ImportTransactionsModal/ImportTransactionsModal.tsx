@@ -83,17 +83,22 @@ function getFileType(filepath: string): string {
   const m = filepath.match(/\.([^.]*)$/);
   if (!m) return 'ofx';
   const rawType = m[1].toLowerCase();
-  if (rawType === 'tsv' || rawType === 'xlsx') return 'csv';
+  if (rawType === 'tsv' || rawType === 'xlsx' || rawType === 'xls') {
+    return 'csv';
+  }
   return rawType;
 }
 
-// .xlsx files go through the CSV import, but keep their own date format.
-function isXlsxFile(filename: string) {
-  return /\.xlsx$/i.test(filename);
+// .xlsx and .xls files go through the CSV import, but keep their own date
+// format.
+function isSpreadsheetFile(filename: string) {
+  return /\.xlsx?$/i.test(filename);
 }
 
 function getDateFormatPrefKey(accountId: string, filename: string) {
-  const filetype = isXlsxFile(filename) ? 'xlsx' : getFileType(filename);
+  const filetype = isSpreadsheetFile(filename)
+    ? filename.slice(filename.lastIndexOf('.') + 1).toLowerCase()
+    : getFileType(filename);
   return `parse-date-${accountId}-${filetype}`;
 }
 
@@ -308,9 +313,10 @@ export function ImportTransactionsModal({
       multiplierAmount: string,
     ) => {
       const previewTransactions = [];
-      const inOutModeEnabled = isOfxFile(filetype) ? false : inOutMode;
+      const isPreParsed = isOfxFile(filetype) || isKutxabankFile(filetype);
+      const inOutModeEnabled = isPreParsed ? false : inOutMode;
       const getTransDate: (trans: ImportTransaction) => string | null =
-        isOfxFile(filetype)
+        isPreParsed
           ? trans => trans.date ?? null
           : trans => parseDate(trans.date, parseDateFormat);
 
@@ -398,13 +404,18 @@ export function ImportTransactionsModal({
       setFilename(filename);
       setFileType(filetype);
 
-      const { errors, transactions: parsedTransactions = [] } = await send(
-        'transactions-parse-file',
-        {
-          filepath: filename,
-          options,
-        },
-      );
+      const {
+        errors,
+        transactions: parsedTransactions = [],
+        detectedLayout,
+      } = await send('transactions-parse-file', {
+        filepath: filename,
+        options,
+      });
+      // Known bank layouts in spreadsheets are read without column mapping.
+      const parsedFileType =
+        detectedLayout === 'kutxabank' ? 'kutxabank' : filetype;
+      setFileType(parsedFileType);
 
       let index = 0;
       const transactions = parsedTransactions.map(trans => {
@@ -428,14 +439,15 @@ export function ImportTransactionsModal({
       } else {
         if (
           !preserveImportSettings &&
-          (filetype === 'csv' || filetype === 'qif')
+          (parsedFileType === 'csv' || parsedFileType === 'qif')
         ) {
           const flipAmount =
-            String(prefs[`flip-amount-${accountId}-${filetype}`]) === 'true';
+            String(prefs[`flip-amount-${accountId}-${parsedFileType}`]) ===
+            'true';
           setFlipAmount(flipAmount);
         }
 
-        if (filetype === 'csv') {
+        if (parsedFileType === 'csv') {
           if (!preserveImportSettings) {
             let mappings = prefs[`csv-mappings-${accountId}`];
             mappings = mappings
@@ -457,10 +469,10 @@ export function ImportTransactionsModal({
               isDateFormat(parseDateFormat) ? parseDateFormat : null,
             );
           }
-        } else if (filetype === 'qif') {
+        } else if (parsedFileType === 'qif') {
           if (!preserveImportSettings) {
             const parseDateFormat =
-              prefs[`parse-date-${accountId}-${filetype}`] ||
+              prefs[`parse-date-${accountId}-${parsedFileType}`] ||
               getInitialDateFormat(transactions, { date: 'date' });
             setParseDateFormat(
               isDateFormat(parseDateFormat) ? parseDateFormat : null,
@@ -567,7 +579,7 @@ export function ImportTransactionsModal({
       filters: [
         {
           name: 'Financial Files',
-          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xlsx', 'xml'],
+          extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xlsx', 'xls', 'xml'],
         },
       ],
     });
@@ -672,7 +684,7 @@ export function ImportTransactionsModal({
       trans = fieldMappings ? applyFieldMappings(trans, fieldMappings) : trans;
 
       const date =
-        isOfxFile(filetype) || isCamtFile(filetype)
+        isOfxFile(filetype) || isCamtFile(filetype) || isKutxabankFile(filetype)
           ? trans.date
           : parseDate(trans.date, parseDateFormat);
       if (date == null) {
@@ -686,7 +698,7 @@ export function ImportTransactionsModal({
       const { amount } = parseAmountFields(
         trans,
         splitMode,
-        isOfxFile(filetype) ? false : inOutMode,
+        isOfxFile(filetype) || isKutxabankFile(filetype) ? false : inOutMode,
         outValue,
         flipAmount,
         multiplierAmount,
@@ -745,7 +757,11 @@ export function ImportTransactionsModal({
       return;
     }
 
-    if (!isOfxFile(filetype) && !isCamtFile(filetype)) {
+    if (
+      !isOfxFile(filetype) &&
+      !isCamtFile(filetype) &&
+      !isKutxabankFile(filetype)
+    ) {
       const key = getDateFormatPrefKey(accountId, filename);
       savePrefs({ [key]: parseDateFormat });
     }
@@ -824,7 +840,8 @@ export function ImportTransactionsModal({
 
   const onImportPreview = useEffectEvent(async () => {
     // Filter by start date before preview and deduplication
-    const isPreParsed = isOfxFile(filetype) || isCamtFile(filetype);
+    const isPreParsed =
+      isOfxFile(filetype) || isCamtFile(filetype) || isKutxabankFile(filetype);
     const filteredTransactions = filterByStartDate(
       parsedTransactions,
       startDate,
@@ -1119,7 +1136,7 @@ export function ImportTransactionsModal({
             </>
           )}
 
-          {filetype !== 'csv' && (
+          {filetype !== 'csv' && !isKutxabankFile(filetype) && (
             <CheckboxToggle
               id="import_notes"
               checked={importNotes}
@@ -1149,7 +1166,9 @@ export function ImportTransactionsModal({
             </CheckboxToggle>
           )}
 
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && (
+          {(isOfxFile(filetype) ||
+            isCamtFile(filetype) ||
+            isKutxabankFile(filetype)) && (
             <CheckboxToggle
               id="form_dont_reconcile"
               checked={reconcile}
@@ -1159,15 +1178,18 @@ export function ImportTransactionsModal({
             </CheckboxToggle>
           )}
 
-          {(isOfxFile(filetype) || isCamtFile(filetype)) && reconcile && (
-            <CheckboxToggle
-              id="form_reimport_deleted"
-              checked={reimportDeleted}
-              onChange={setReimportDeleted}
-            >
-              <Trans>Reimport deleted transactions</Trans>
-            </CheckboxToggle>
-          )}
+          {(isOfxFile(filetype) ||
+            isCamtFile(filetype) ||
+            isKutxabankFile(filetype)) &&
+            reconcile && (
+              <CheckboxToggle
+                id="form_reimport_deleted"
+                checked={reimportDeleted}
+                onChange={setReimportDeleted}
+              >
+                <Trans>Reimport deleted transactions</Trans>
+              </CheckboxToggle>
+            )}
 
           {/*Import Options */}
           {(filetype === 'qif' || filetype === 'csv') && (
@@ -1214,7 +1236,7 @@ export function ImportTransactionsModal({
                           ['~', '~'],
                         ]}
                         value={delimiter}
-                        disabled={isXlsxFile(filename)}
+                        disabled={isSpreadsheetFile(filename)}
                         onChange={value => {
                           setDelimiter(value);
                         }}
@@ -1243,7 +1265,7 @@ export function ImportTransactionsModal({
                           ['iso-8859-2', t('ISO-8859-2')],
                         ]}
                         value={csvEncoding}
-                        disabled={isXlsxFile(filename)}
+                        disabled={isSpreadsheetFile(filename)}
                         onChange={value => {
                           setCsvEncoding(value);
                         }}
@@ -1465,4 +1487,8 @@ function isOfxFile(fileType: string) {
 
 function isCamtFile(fileType: string) {
   return fileType === 'xml';
+}
+
+function isKutxabankFile(fileType: string) {
+  return fileType === 'kutxabank';
 }

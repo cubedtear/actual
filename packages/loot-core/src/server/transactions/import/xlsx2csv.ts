@@ -6,7 +6,7 @@ import { safeUnzip } from '#server/util/zip';
 
 // Built-in Excel number formats that show a date, including the East Asian
 // locale ones.
-const BUILTIN_DATE_FORMATS = new Set([
+export const BUILTIN_DATE_FORMATS = new Set([
   14, 15, 16, 17, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 50, 51, 52, 53,
   54, 55, 56, 57, 58,
 ]);
@@ -34,7 +34,7 @@ function text(node: XmlNode | undefined): string {
   return [...children(node, 't'), ...children(node, 'r')].map(text).join('');
 }
 
-function isDateFormat(code: string): boolean {
+export function isDateFormat(code: string): boolean {
   // Drop quoted text, [colors]/[locales], and escaped, _ spacing and * fill
   // characters first.
   const stripped = code.replace(/"[^"]*"|\[[^\]]*\]|[\\_*]./g, '');
@@ -50,7 +50,7 @@ function columnIndex(ref: string): number {
   return index - 1;
 }
 
-function serialToDate(serial: number, date1904: boolean): string {
+export function serialToDate(serial: number, date1904: boolean): string {
   const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
   return new Date(epoch + Math.floor(serial) * 86400000)
     .toISOString()

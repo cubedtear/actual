@@ -689,7 +689,16 @@ class AccountInternal extends PureComponent<
         filters: [
           {
             name: t('Financial files'),
-            extensions: ['qif', 'ofx', 'qfx', 'csv', 'tsv', 'xlsx', 'xml'],
+            extensions: [
+              'qif',
+              'ofx',
+              'qfx',
+              'csv',
+              'tsv',
+              'xlsx',
+              'xls',
+              'xml',
+            ],
           },
         ],
       });
